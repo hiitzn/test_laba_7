@@ -10,6 +10,7 @@ use App\Application\Sync\UserSyncStrategyInterface;
 use App\Domain\Model\User;
 use App\Domain\Repository\UserRepositoryInterface;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 class SyncUsersCommandHandlerTest extends TestCase
 {
@@ -30,7 +31,8 @@ class SyncUsersCommandHandlerTest extends TestCase
             ->expects($this->once())
             ->method('save');
         
-        $handler = new SyncUsersCommandHandler($strategy, $repository);
+        $hasher = $this->createStub(UserPasswordHasherInterface::class);
+        $handler = new SyncUsersCommandHandler($strategy, $repository, $hasher);
         $command = new SyncUsersCommand();
         
         $handler($command);
