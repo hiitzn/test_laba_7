@@ -7,6 +7,7 @@ namespace App\Infrastructure\Persistence\Repository;
 use App\Domain\Model\Task;
 use App\Domain\Repository\TaskRepositoryInterface;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\Uid\Uuid;
 
 readonly class TaskRepository implements TaskRepositoryInterface
 {
@@ -18,5 +19,10 @@ readonly class TaskRepository implements TaskRepositoryInterface
     {
         $this->em->persist($task);
         $this->em->flush();
+    }
+    
+    public function findById(Uuid $id): ?Task
+    {
+        return $this->em->find(Task::class, $id);
     }
 }
