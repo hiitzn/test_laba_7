@@ -7,7 +7,7 @@ use Symfony\Component\Uid\Uuid;
 
 class TaskFactory
 {
-    public function create(string $name, ?string $description = null, ?int $assignedUserId = null): Task
+    public function create(Uuid $id, string $name, ?string $description = null, ?int $assignedUserId = null): Task
     {
         $name = trim($name);
         
@@ -15,6 +15,6 @@ class TaskFactory
             throw new \InvalidArgumentException('Name cannot be empty.');
         }
 
-        return new Task(Uuid::v7(), $name, $description, $assignedUserId);
+        return new Task($id, $name, $description, $assignedUserId);
     }
 }

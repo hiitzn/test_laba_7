@@ -8,6 +8,7 @@ use App\Application\Command\ChangeTaskStatusCommand;
 use App\Application\Command\CreateTaskCommand;
 use Overblog\GraphQLBundle\Annotation as GQL;
 use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Component\Uid\Uuid;
 
 #[GQL\Provider]
 readonly class TaskMutationResolver
@@ -16,16 +17,18 @@ readonly class TaskMutationResolver
         private MessageBusInterface $messageBus
     ) {}
 
-    #[GQL\Mutation(name: "createTask", type: "Boolean!")]
+    #[GQL\Mutation(name: "createTask", type: "String!")]
     #[GQL\Arg(name: "name", type: "String!")]
     #[GQL\Arg(name: "description", type: "String")]
     #[GQL\Arg(name: "assignedUserId", type: "Int")]
-    public function createTask(string $name, ?string $description, ?int $assignedUserId): bool
+    public function createTask(string $name, ?string $description, ?int $assignedUserId): string
     {
-        $command = new CreateTaskCommand($name, $description, $assignedUserId);
+        // generate a new UUID for the task
+        $taskId = Uuid::v7();
+        $command = new CreateTaskCommand($taskId, $name, $description, $assignedUserId);
         $this->messageBus->dispatch($command);
         
-        return true;
+        return (string) $taskId;
     }
 
     #[GQL\Mutation(name: "changeTaskStatus", type: "Boolean!")]

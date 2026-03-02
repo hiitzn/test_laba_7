@@ -17,6 +17,7 @@ use Symfony\Component\Messenger\MessageBusInterface;
 class DomainEventDispatcherSubscriber
 {
     private array $entities = [];
+    private bool $isDispatching = false;
 
     public function __construct(
         private readonly MessageBusInterface $messageBus
@@ -41,11 +42,18 @@ class DomainEventDispatcherSubscriber
 
     public function postFlush(PostFlushEventArgs $args): void
     {
+        if ($this->isDispatching || empty($this->entities)) {
+            return;
+        }
 
-        foreach ($this->entities as $entity) {
-            foreach ($entity->releaseEvents() as $event) {
-                $this->messageBus->dispatch($event);
-            }
+        try {
+            foreach ($this->entities as $entity) {
+                foreach ($entity->releaseEvents() as $event) {
+                    $this->messageBus->dispatch($event);
+                }
+        }
+        } finally {
+             $this->isDispatching = false;
         }
         $this->entities = [];
     }

@@ -8,8 +8,11 @@ use App\Application\Command\CreateTaskCommand;
 use App\Application\Command\CreateTaskCommandHandler;
 use App\Domain\Factory\TaskFactory;
 use App\Domain\Model\Task;
+use App\Domain\Model\User;
 use App\Domain\Repository\TaskRepositoryInterface;
+use App\Domain\Repository\UserRepositoryInterface;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Uid\Uuid;
 
 class CreateTaskCommandHandlerTest extends TestCase
 {
@@ -17,10 +20,19 @@ class CreateTaskCommandHandlerTest extends TestCase
     {
         $taskFactory = new TaskFactory();
         $taskRepository = $this->createMock(TaskRepositoryInterface::class);
+        $userRepository = $this->createMock(UserRepositoryInterface::class);
         
-        $handler = new CreateTaskCommandHandler($taskFactory, $taskRepository);
+        $mockUser = $this->createStub(User::class);
+        $userRepository
+            ->expects($this->once())
+            ->method('findByExternalId')
+            ->with(42)
+            ->willReturn($mockUser);
+        
+        $handler = new CreateTaskCommandHandler($taskFactory, $taskRepository, $userRepository);
         
         $command = new CreateTaskCommand(
+            taskId: Uuid::v7(), 
             name: 'Add task',
             description: 'TODO',
             assignedUserId: 42
@@ -38,10 +50,17 @@ class CreateTaskCommandHandlerTest extends TestCase
     {
         $taskFactory = new TaskFactory();
         $taskRepository = $this->createStub(TaskRepositoryInterface::class);
-        $handler = new CreateTaskCommandHandler($taskFactory, $taskRepository);
+        $userRepository = $this->createStub(UserRepositoryInterface::class);
+
+        $handler = new CreateTaskCommandHandler($taskFactory, $taskRepository, $userRepository);
         
         $this->expectException(\InvalidArgumentException::class);
-        $command = new CreateTaskCommand(name: '   ');
+        
+        $command = new CreateTaskCommand(
+            taskId: Uuid::v7(), 
+            name: '   '
+        );
+        
         $handler($command);
     }
 }
