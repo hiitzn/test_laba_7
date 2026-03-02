@@ -12,19 +12,41 @@ use App\Infrastructure\GraphQL\Type\UserType;
 use App\Infrastructure\Persistence\Entity\DomainEventLog;
 use Doctrine\ORM\EntityManagerInterface;
 use Overblog\GraphQLBundle\Annotation as GQL;
+use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 
 #[GQL\Provider]
 readonly class TaskQueryResolver
 {
     public function __construct(
-        private EntityManagerInterface $em
+        private EntityManagerInterface $em,
+        private Security $security
     ) {}
 
     #[GQL\Query(name: "tasks", type: "[Task]")]
     #[GQL\Arg(name: "assignedUserId", type: "Int")]
     public function getTasks(?int $assignedUserId): array
     {
-        $criteria = $assignedUserId ? ['assignedUserId' => $assignedUserId] : [];
+        /** @var \App\Domain\Model\User|null $currentUser */
+        $currentUser = $this->security->getUser();
+
+        if ($currentUser === null) {
+            throw new AccessDeniedException('Musisz być zalogowany, aby zobaczyć zadania.');
+        }
+
+        $criteria = [];
+
+        // Authorization logic:
+        if ($this->security->isGranted('ROLE_ADMIN')) {
+            // Admin can see ALL tasks
+            if ($assignedUserId !== null) {
+                $criteria['assignedUserId'] = $assignedUserId;
+            }
+        } else {
+            // user without admin role can only see tasks assigned to themselves
+            $criteria['assignedUserId'] = $currentUser->getExternalId();
+        }
+
         $tasks = $this->em->getRepository(Task::class)->findBy($criteria);
 
         return array_map([$this, 'mapToType'], $tasks);

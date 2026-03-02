@@ -29,3 +29,5 @@ services:
         public: true   
     App\Infrastructure\GraphQL\Query\TaskQueryResolver:
         public: true
+    App\Infrastructure\GraphQL\Query\UserQueryResolver:
+        public: true
