@@ -66,11 +66,12 @@
     },
     "extra": {
         "symfony": {
-            "allow-contrib": false,
+            "allow-contrib": true,
             "require": "7.4.*"
         }
     },
     "require-dev": {
+        "overblog/graphiql-bundle": "^1.0",
         "phpunit/phpunit": "^13.0",
         "symfony/maker-bundle": "^1.66"
     }
