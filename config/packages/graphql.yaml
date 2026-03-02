@@ -2,10 +2,22 @@ overblog_graphql:
     definitions:
         schema:
             query: Query
+            mutation: Mutation
         mappings:
             auto_discover: false
             types:
-                -
-                    type: graphql
-                    dir: "%kernel.project_dir%/config/graphql/types"
-                    suffix: ~
+                - type: attribute
+                  dir: "%kernel.project_dir%/src/Infrastructure/GraphQL"
+                  suffix: ~
+
+# overblog_graphql:
+#     definitions:
+#         schema:
+#             query: Query
+#         mappings:
+#             auto_discover: false
+#             types:
+#                 -
+#                     type: graphql
+#                     dir: "%kernel.project_dir%/config/graphql/types"
+#                     suffix: ~

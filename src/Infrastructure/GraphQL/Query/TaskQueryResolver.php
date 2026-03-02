@@ -1,0 +1,60 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Infrastructure\GraphQL\Query;
+
+use App\Domain\Model\Task;
+use App\Infrastructure\GraphQL\Type\EventLogType;
+use App\Infrastructure\GraphQL\Type\TaskType;
+use App\Infrastructure\Persistence\Entity\DomainEventLog;
+use Doctrine\ORM\EntityManagerInterface;
+use Overblog\GraphQLBundle\Annotation as GQL;
+
+#[GQL\Provider]
+readonly class TaskQueryResolver
+{
+    public function __construct(
+        private EntityManagerInterface $entityManager
+    ) {}
+
+    #[GQL\Query(name: "tasks", type: "[Task]")]
+    #[GQL\Arg(name: "assignedUserId", type: "Int")]
+    public function getTasks(?int $assignedUserId): array
+    {
+        $criteria = $assignedUserId ? ['assignedUserId' => $assignedUserId] : [];
+        $tasks = $this->entityManager->getRepository(Task::class)->findBy($criteria);
+
+        return array_map([$this, 'mapToType'], $tasks);
+    }
+
+    #[GQL\Query(name: "taskHistory", type: "[EventLog]")]
+    #[GQL\Arg(name: "taskId", type: "String!")]
+    public function getTaskHistory(string $taskId): array
+    {
+        $logs = $this->entityManager->getRepository(DomainEventLog::class)->findBy(
+            ['aggregateId' => $taskId],
+            ['createdAt' => 'DESC']
+        );
+
+        return array_map(function (DomainEventLog $log) {
+            $type = new EventLogType();
+            $type->eventType = $log->getEventType();
+            $type->payload = json_encode($log->getPayload());
+            $type->createdAt = $log->getCreatedAt()->format(\DateTimeInterface::ATOM);
+            return $type;
+        }, $logs);
+    }
+
+    private function mapToType(Task $task): TaskType
+    {
+        $type = new TaskType();
+        $type->id = (string) $task->getId();
+        $type->name = $task->getName();
+        $type->description = $task->getDescription();
+        $type->status = $task->getStatus()->value;
+        $type->assignedUserId = $task->getAssignedUserId();
+        
+        return $type;
+    }
+}

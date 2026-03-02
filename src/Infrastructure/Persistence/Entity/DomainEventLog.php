@@ -35,4 +35,29 @@ class DomainEventLog
         $this->payload = $payload;
         $this->createdAt = new \DateTimeImmutable();
     }
+
+    public function getId(): Uuid
+    {
+        return $this->id;
+    }
+
+    public function getAggregateId(): string
+    {
+        return $this->aggregateId;
+    }
+
+    public function getEventType(): string
+    {
+        return $this->eventType;
+    }
+
+    public function getPayload(): array
+    {
+        return $this->payload;
+    }
+
+    public function getCreatedAt(): \DateTimeImmutable
+    {
+        return $this->createdAt;
+    }
 }
