@@ -13,7 +13,7 @@ use Symfony\Component\Uid\Uuid;
 #[AsMessageHandler]
 readonly class ChangeTaskStatusCommandHandler
 {
-    public function __construct(private TaskRepositoryInterface $taskRepository) 
+    public function __construct( private TaskRepositoryInterface $taskRepository) 
     {}
 
     public function __invoke(ChangeTaskStatusCommand $command): void

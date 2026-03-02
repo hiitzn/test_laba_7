@@ -36,20 +36,18 @@ readonly class TaskQueryResolver
             throw new AccessDeniedException('You must be logged in to view tasks.');
         }
 
-        $criteria = [];
-
         // Authorization logic:
         if ($this->security->isGranted('ROLE_ADMIN')) {
             // Admin can see ALL tasks
             if ($assignedUserId !== null) {
-                $criteria['assignedUserId'] = $assignedUserId;
+                $tasks = $this->taskRepository->findByAssignedUserId($assignedUserId);
+            } else {
+                $tasks = $this->taskRepository->findAll();
             }
         } else {
             // user without admin role can only see tasks assigned to themselves
-            $criteria['assignedUserId'] = $currentUser->getExternalId();
-        }
-
-        $tasks = $this->taskRepository->findByCriteria($criteria);
+            $tasks = $this->taskRepository->findByAssignedUserId($currentUser->getExternalId()); 
+       }
 
         return array_map([$this, 'mapToType'], $tasks);
     }

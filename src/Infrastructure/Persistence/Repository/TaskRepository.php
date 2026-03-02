@@ -30,4 +30,15 @@ readonly class TaskRepository implements TaskRepositoryInterface
     {
         return $this->em->getRepository(Task::class)->findBy($criteria);
     }
+    public function findAll(): array
+    {
+        return $this->em->getRepository(Task::class)->findAll();
+    }
+
+    public function findByAssignedUserId(int $userId): array
+    {
+        return $this->em->getRepository(Task::class)->findBy([
+            'assignedUserId' => $userId
+        ]);
+    }
 }
