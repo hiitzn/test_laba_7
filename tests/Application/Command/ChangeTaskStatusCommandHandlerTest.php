@@ -10,6 +10,7 @@ use App\Domain\Exception\TaskNotFoundException;
 use App\Domain\Model\Task;
 use App\Domain\Model\TaskStatus;
 use App\Domain\Repository\TaskRepositoryInterface;
+use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Uid\Uuid;
 
@@ -33,7 +34,11 @@ class ChangeTaskStatusCommandHandlerTest extends TestCase
             ->method('save')
             ->with($task);
 
-        $handler = new ChangeTaskStatusCommandHandler($repositoryMock);
+        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $entityManager->expects($this->once())
+            ->method('flush');
+
+        $handler = new ChangeTaskStatusCommandHandler($repositoryMock, $entityManager);
         $command = new ChangeTaskStatusCommand((string)$taskId, 'IN_PROGRESS');
 
         $handler($command);
@@ -50,9 +55,11 @@ class ChangeTaskStatusCommandHandlerTest extends TestCase
             ->method('findById')
             ->willReturn(null);
 
+        $entityManager = $this->createStub(EntityManagerInterface::class);
+
         $this->expectException(TaskNotFoundException::class);
 
-        $handler = new ChangeTaskStatusCommandHandler($repositoryMock);
+        $handler = new ChangeTaskStatusCommandHandler($repositoryMock, $entityManager);
         $command = new ChangeTaskStatusCommand((string)$taskId, 'DONE');
 
         $handler($command);
@@ -61,7 +68,8 @@ class ChangeTaskStatusCommandHandlerTest extends TestCase
     public function testItThrowsExceptionWhenUuidIsInvalid(): void
     {
         $repositoryMock = $this->createStub(TaskRepositoryInterface::class);
-        $handler = new ChangeTaskStatusCommandHandler($repositoryMock);
+        $entityManager = $this->createStub(EntityManagerInterface::class);
+        $handler = new ChangeTaskStatusCommandHandler($repositoryMock, $entityManager);
         $command = new ChangeTaskStatusCommand('invalid-uuid-format', 'DONE');
 
         $this->expectException(\InvalidArgumentException::class);
@@ -80,7 +88,8 @@ class ChangeTaskStatusCommandHandlerTest extends TestCase
         $repositoryMock = $this->createStub(TaskRepositoryInterface::class);
         $repositoryMock->method('findById')->willReturn($task);
 
-        $handler = new ChangeTaskStatusCommandHandler($repositoryMock);
+        $entityManager = $this->createStub(EntityManagerInterface::class);
+        $handler = new ChangeTaskStatusCommandHandler($repositoryMock, $entityManager);
         $command = new ChangeTaskStatusCommand((string)$taskId, 'IN_PROGRES');
 
         $this->expectException(\InvalidArgumentException::class);

@@ -46,15 +46,18 @@ class DomainEventDispatcherSubscriber
             return;
         }
 
+        $this->isDispatching = true;
+        $entities = $this->entities;
+        $this->entities = [];
+
         try {
-            foreach ($this->entities as $entity) {
+            foreach ($entities as $entity) {
                 foreach ($entity->releaseEvents() as $event) {
                     $this->messageBus->dispatch($event);
                 }
-        }
+            }
         } finally {
-             $this->isDispatching = false;
+            $this->isDispatching = false;
         }
-        $this->entities = [];
     }
 }

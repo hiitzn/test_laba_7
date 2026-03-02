@@ -11,6 +11,7 @@ use App\Domain\Model\Task;
 use App\Domain\Model\User;
 use App\Domain\Repository\TaskRepositoryInterface;
 use App\Domain\Repository\UserRepositoryInterface;
+use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Uid\Uuid;
 
@@ -21,6 +22,7 @@ class CreateTaskCommandHandlerTest extends TestCase
         $taskFactory = new TaskFactory();
         $taskRepository = $this->createMock(TaskRepositoryInterface::class);
         $userRepository = $this->createMock(UserRepositoryInterface::class);
+        $entityManager = $this->createMock(EntityManagerInterface::class);
         
         $mockUser = $this->createStub(User::class);
         $userRepository
@@ -29,7 +31,7 @@ class CreateTaskCommandHandlerTest extends TestCase
             ->with(42)
             ->willReturn($mockUser);
         
-        $handler = new CreateTaskCommandHandler($taskFactory, $taskRepository, $userRepository);
+        $handler = new CreateTaskCommandHandler($taskFactory, $taskRepository, $userRepository, $entityManager);
         
         $command = new CreateTaskCommand(
             taskId: Uuid::v7(), 
@@ -42,6 +44,10 @@ class CreateTaskCommandHandlerTest extends TestCase
             ->expects($this->once())
             ->method('save')
             ->with($this->isInstanceOf(Task::class));
+
+        $entityManager
+            ->expects($this->once())
+            ->method('flush');
         
         $handler($command);
     }
@@ -51,8 +57,9 @@ class CreateTaskCommandHandlerTest extends TestCase
         $taskFactory = new TaskFactory();
         $taskRepository = $this->createStub(TaskRepositoryInterface::class);
         $userRepository = $this->createStub(UserRepositoryInterface::class);
+        $entityManager = $this->createStub(EntityManagerInterface::class);
 
-        $handler = new CreateTaskCommandHandler($taskFactory, $taskRepository, $userRepository);
+        $handler = new CreateTaskCommandHandler($taskFactory, $taskRepository, $userRepository, $entityManager);
         
         $this->expectException(\InvalidArgumentException::class);
         

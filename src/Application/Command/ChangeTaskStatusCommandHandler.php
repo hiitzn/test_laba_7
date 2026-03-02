@@ -7,14 +7,17 @@ namespace App\Application\Command;
 use App\Domain\Exception\TaskNotFoundException;
 use App\Domain\Model\TaskStatus;
 use App\Domain\Repository\TaskRepositoryInterface;
+use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 use Symfony\Component\Uid\Uuid;
 
 #[AsMessageHandler]
 readonly class ChangeTaskStatusCommandHandler
 {
-    public function __construct( private TaskRepositoryInterface $taskRepository) 
-    {}
+    public function __construct(
+        private TaskRepositoryInterface $taskRepository,
+        private EntityManagerInterface $entityManager
+    ) {}
 
     public function __invoke(ChangeTaskStatusCommand $command): void
     {
@@ -39,5 +42,6 @@ readonly class ChangeTaskStatusCommandHandler
         $task->changeStatus($statusEnum);
 
         $this->taskRepository->save($task);
+        $this->entityManager->flush();
     }
 }

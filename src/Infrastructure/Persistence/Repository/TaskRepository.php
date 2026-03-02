@@ -18,7 +18,6 @@ readonly class TaskRepository implements TaskRepositoryInterface
     public function save(Task $task): void
     {
         $this->em->persist($task);
-        $this->em->flush();
     }
     
     public function findById(Uuid $id): ?Task

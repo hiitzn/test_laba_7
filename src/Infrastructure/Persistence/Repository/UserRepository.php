@@ -17,7 +17,6 @@ readonly class UserRepository implements UserRepositoryInterface
     public function save(User $user): void
     {
         $this->em->persist($user);
-        $this->em->flush();
     }
 
     public function findByExternalId(int $externalId): ?User

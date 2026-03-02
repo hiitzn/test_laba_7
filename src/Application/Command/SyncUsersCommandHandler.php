@@ -7,6 +7,7 @@ namespace App\Application\Command;
 use App\Application\Sync\UserSyncStrategyInterface;
 use App\Domain\Model\User;
 use App\Domain\Repository\UserRepositoryInterface;
+use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
@@ -16,7 +17,8 @@ readonly class SyncUsersCommandHandler
     public function __construct(
         private UserSyncStrategyInterface $syncStrategy,
         private UserRepositoryInterface $userRepository,
-        private UserPasswordHasherInterface $passwordHasher
+        private UserPasswordHasherInterface $passwordHasher,
+        private EntityManagerInterface $em
     ) {}
 
     public function __invoke(SyncUsersCommand $command): void
@@ -44,5 +46,7 @@ readonly class SyncUsersCommandHandler
                 $this->userRepository->save($user);
             }
         }
+
+        $this->em->flush();
     }
 }
