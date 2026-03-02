@@ -13,7 +13,7 @@ use Symfony\Component\Uid\Uuid;
 #[AsMessageHandler]
 readonly class ChangeTaskStatusCommandHandler
 {
-    public function __construct( private TaskRepositoryInterface $taskRepository) 
+    public function __construct(private TaskRepositoryInterface $taskRepository) 
     {}
 
     public function __invoke(ChangeTaskStatusCommand $command): void
@@ -30,7 +30,12 @@ readonly class ChangeTaskStatusCommandHandler
             throw new TaskNotFoundException(sprintf('Task with ID "%s" not found.', $command->taskId));
         }
 
-        $statusEnum = TaskStatus::from($command->status);
+        try {
+            $statusEnum = TaskStatus::from($command->status);
+        } catch (\ValueError $e) {
+            throw new \InvalidArgumentException(sprintf('Invalid status: "%s". Available statuses are: TODO, IN_PROGRESS, DONE.', $command->status));
+        }
+        
         $task->changeStatus($statusEnum);
 
         $this->taskRepository->save($task);

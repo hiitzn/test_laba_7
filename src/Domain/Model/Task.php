@@ -41,6 +41,7 @@ class Task
         $this->recordThat(new TaskCreatedEvent(
             (string)$this->id, 
             $this->name, 
+            $this->description,
             $this->assignedUserId
         ));
     }

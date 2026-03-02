@@ -24,11 +24,6 @@ class DevJwtAutoInjectSubscriber implements EventSubscriberInterface
 
     public function onKernelRequest(RequestEvent $event): void
     {
-        // work only in dev environment and if test token is set
-        if ($this->appEnv !== 'dev' || empty($this->testToken)) {
-            return;
-        }
-
         $request = $event->getRequest();
 
         // if Authorization header is not already set, inject the test token

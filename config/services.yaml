@@ -24,11 +24,6 @@ services:
     
     App\Domain\Repository\TaskRepositoryInterface: '@App\Infrastructure\Persistence\Repository\TaskRepository'
     App\Domain\Repository\UserRepositoryInterface: '@App\Infrastructure\Persistence\Repository\UserRepository'
-    # DEV SECURITY
-    App\Infrastructure\EventSubscriber\DevJwtAutoInjectSubscriber:
-        arguments:
-            $appEnv: '%env(APP_ENV)%'
-            $testToken: '%env(string:APP_JWT_TOKEN)%'
 
     App\Infrastructure\GraphQL\Mutation\TaskMutationResolver:
         public: true   
@@ -36,3 +31,18 @@ services:
         public: true
     App\Infrastructure\GraphQL\Query\UserQueryResolver:
         public: true
+
+# sometimes doesn't work with when@dev, so we need to bypass it since it is needed for development and testing
+# when@dev:
+#   services:
+#     # DEV SECURITY
+#     App\Infrastructure\EventSubscriber\DevJwtAutoInjectSubscriber:
+#       arguments:
+#         $appEnv: '%env(APP_ENV)%'
+#         $testToken: '%env(string:APP_JWT_TOKEN)%'
+
+    # DEV SECURITY
+    App\Infrastructure\EventSubscriber\DevJwtAutoInjectSubscriber:
+        arguments:
+            $appEnv: '%env(APP_ENV)%'
+            $testToken: '%env(string:APP_JWT_TOKEN)%'

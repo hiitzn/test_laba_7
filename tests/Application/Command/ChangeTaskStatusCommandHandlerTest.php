@@ -83,7 +83,7 @@ class ChangeTaskStatusCommandHandlerTest extends TestCase
         $handler = new ChangeTaskStatusCommandHandler($repositoryMock);
         $command = new ChangeTaskStatusCommand((string)$taskId, 'IN_PROGRES');
 
-        $this->expectException(\ValueError::class);
+        $this->expectException(\InvalidArgumentException::class);
 
         $handler($command);
     }

@@ -6,6 +6,7 @@ namespace App\Infrastructure\GraphQL\Query;
 
 use App\Domain\Model\Task;
 use App\Domain\Model\User;
+use App\Domain\Repository\TaskRepositoryInterface;
 use App\Infrastructure\GraphQL\Type\EventLogType;
 use App\Infrastructure\GraphQL\Type\TaskType;
 use App\Infrastructure\GraphQL\Type\UserType;
@@ -20,7 +21,8 @@ readonly class TaskQueryResolver
 {
     public function __construct(
         private EntityManagerInterface $em,
-        private Security $security
+        private Security $security,
+        private TaskRepositoryInterface $taskRepository
     ) {}
 
     #[GQL\Query(name: "tasks", type: "[Task]")]
@@ -31,7 +33,7 @@ readonly class TaskQueryResolver
         $currentUser = $this->security->getUser();
 
         if ($currentUser === null) {
-            throw new AccessDeniedException('Musisz być zalogowany, aby zobaczyć zadania.');
+            throw new AccessDeniedException('You must be logged in to view tasks.');
         }
 
         $criteria = [];
@@ -47,7 +49,7 @@ readonly class TaskQueryResolver
             $criteria['assignedUserId'] = $currentUser->getExternalId();
         }
 
-        $tasks = $this->em->getRepository(Task::class)->findBy($criteria);
+        $tasks = $this->taskRepository->findByCriteria($criteria);
 
         return array_map([$this, 'mapToType'], $tasks);
     }

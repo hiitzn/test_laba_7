@@ -20,7 +20,7 @@ class DomainEventLogHandlerTest extends TestCase
         $entityManagerMock = $this->createMock(EntityManagerInterface::class);
         $handler = new DomainEventLogHandler($entityManagerMock);
 
-        $event = new TaskCreatedEvent($name, $description, $assignedUserId);
+        $event = new TaskCreatedEvent('id', $name, $description, $assignedUserId);
 
         $entityManagerMock->expects($this->once())
             ->method('persist')

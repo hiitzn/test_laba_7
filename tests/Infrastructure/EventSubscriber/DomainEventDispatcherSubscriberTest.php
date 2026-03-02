@@ -23,7 +23,7 @@ class DomainEventDispatcherSubscriberTest extends TestCase
         $messageBusMock = $this->createMock(MessageBusInterface::class);
         $subscriber = new DomainEventDispatcherSubscriber($messageBusMock);
 
-        $event = new TaskCreatedEvent($name, $description, null);
+        $event = new TaskCreatedEvent('id', $name, $description, null);
         
         $dummyEntity = new class($event) {
             public function __construct(private readonly object $event) {}
