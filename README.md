@@ -1,66 +1,129 @@
 # Task Manager
 
-A modern, dockerized task management application built with Symfony, PHP, and PostgreSQL. The project demonstrates clean architecture, testability, and separation of concerns.
+A modern, dockerized task management application built with Symfony, PHP, and PostgreSQL.  
+The project demonstrates clean architecture (DDD), CQRS, pragmatic Event Sourcing, and design pattern usage.
+
+![Hero](hero.png)
+
+---
 
 ## Architecture
-- **Domain Layer**: Contains the core business logic, domain models (Task, User), domain events, and repository interfaces. Framework-independent.
-- **Application Layer**: Implements business use cases using CQRS (Command Query Responsibility Segregation). Commands and queries are dispatched via Symfony Messenger.
-- **Infrastructure Layer**: Handles persistence (Doctrine ORM), GraphQL resolvers, external API clients, and event storage.
 
-### Key Patterns
-- **Event Sourcing**: Domain events (e.g., TaskCreatedEvent, TaskStatusUpdatedEvent) are recorded and dispatched to an append-only event store.
-- **Factory Pattern**: Used for creating and validating Task aggregates.
-- **Strategy Pattern**: User synchronization is abstracted via strategies for easy extension.
+| Layer | Responsibility | Location |
+|-------|---------------|----------|
+| **Domain** | Core business logic, models, events, repository interfaces | `src/Domain/` |
+| **Application** | Use cases, CQRS commands/handlers, sync strategies | `src/Application/` |
+| **Infrastructure** | Persistence (Doctrine), GraphQL resolvers, external APIs, security | `src/Infrastructure/` |
 
 ## Technology Stack
-- PHP 8.4 / Symfony 7
-- PostgreSQL 16
-- GraphQL (OverblogGraphQLBundle)
-- Doctrine ORM
-- Symfony Messenger
-- PHPUnit
-- Docker & Docker Compose
+
+- **PHP 8.4** / **Symfony 7**
+- **PostgreSQL 16**
+- **GraphQL** — [OverblogGraphQLBundle](https://github.com/overblog/GraphQLBundle)
+- **Doctrine ORM**
+- **Symfony Messenger** — Command Bus (CQRS)
+- **LexikJWTAuthenticationBundle** — JWT Authentication
+- **PHPUnit** — Unit Tests
+- **Docker & Docker Compose**
+
+## Key Patterns
+
+| Pattern | Usage |
+|---------|-------|
+| **Pragmatic Event Sourcing** | Domain events (`TaskCreatedEvent`, `TaskStatusUpdatedEvent`) are recorded in an append-only event store via Doctrine Listener + Symfony Messenger |
+| **Factory Pattern** | `TaskFactory` validates and creates Task aggregates |
+| **Strategy Pattern** | `UserSyncStrategyInterface` abstracts user synchronization sources (e.g., JSONPlaceholder) |
+| **CQRS** | Commands dispatched via Messenger; queries handled by dedicated resolvers |
+
+---
 
 ## Getting Started
-If you see errors or missing dependencies when opening files, run:
-```sh
-composer install
-```
-This will install all required PHP packages from composer.json and composer.lock.
 
-1. **Build and start containers:**
+### Prerequisites
+
+- Docker & Docker Compose
+
+### 1. Build and start containers
+
+```sh
+docker compose up -d --build
+```
+
+### 2. Generate JWT keypair
+
+```sh
+docker compose exec app php bin/console lexik:jwt:generate-keypair
+```
+
+This creates RSA keys in `config/jwt/` used for authentication token signing. Keys are `.gitignore`d — each environment generates its own.
+
+### 3. Run database migrations
+
+```sh
+docker compose exec app php bin/console doctrine:migrations:migrate -n
+```
+
+### 4. Synchronize users from external API
+
+```sh
+docker compose exec app php bin/console app:sync-users
+```
+
+This command fetches users from [JSONPlaceholder](https://jsonplaceholder.typicode.com/users), saves them to the database, assigns `ROLE_ADMIN` to user with external ID 1 (and `ROLE_USER` to others), and sets a default password (`password123`) for authentication.
+
+To verify synchronization:
+
+```sh
+docker compose exec database psql -U app -d app -c "SELECT external_id, name, email FROM users;"
+```
+
+### 5. Access GraphiQL Playground
+
+Open [http://localhost:8000/graphiql](http://localhost:8000/graphiql) in your browser.
+
+---
+
+## Authentication & Security (JWT)
+
+The GraphQL API is secured with JWT. You must be authenticated to execute queries and mutations.
+
+### Obtain a JWT Token
+
+User with external ID 1 (`Sincere@april.biz`) has **Admin** privileges.
+
+```sh
+curl -X POST http://localhost:8000/api/login_check \
+  -H "Content-Type: application/json" \
+  -d '{"username": "Sincere@april.biz", "password": "password123"}'
+```
+
+### GraphiQL Auto-Login (Dev Only)
+
+Since the embedded GraphiQL interface doesn't natively support HTTP Header injection, a developer-friendly workaround is implemented.
+
+1. Copy the token returned from the login endpoint.
+2. Set it in your `.env` file:
+   ```env
+   APP_JWT_TOKEN=your_generated_jwt_token_here
+   ```
+3. Rebuild:
    ```sh
    docker compose up -d --build
    ```
-2. **Synchronize users from external API:**
-   ```sh
-   docker compose exec app php bin/console app:sync-users
-   ```
-   To check if synchronization was successful:
-   ```sh
-   docker compose exec database psql -U app -d app -c "SELECT external_id, name, email FROM users;"
-   ```
 
-   **WARNING** If you get errors about missing tables, first generate migration files:
-   ```sh
-   docker compose exec app php bin/console make:migrate
-   ```
-   Then run migrations:
-   ```sh
-   docker compose exec app php bin/console doctrine:migrations:migrate -n
-   ```
+The `DevJwtAutoInjectSubscriber` will automatically inject this token into GraphiQL requests in the `dev` environment.
 
-- Application: [http://localhost:8000](http://localhost:8000)
-- GraphiQL: [http://localhost:8000/graphiql](http://localhost:8000/graphiql)
+---
 
 ## GraphQL API Reference
 
-This application provides a comprehensive GraphQL API for task management. Access the GraphQL playground at [http://localhost:8000/graphiql](http://localhost:8000/graphiql).
+Access the playground at [http://localhost:8000/graphiql](http://localhost:8000/graphiql).
 
 ### Queries
 
-#### 1. Get All Tasks
-Retrieve all tasks in the system. Returns tasks with full details.
+#### Get All Tasks
+
+Returns all tasks in the system (admin sees all, regular users see only their assigned tasks).
 
 ```graphql
 query GetAllTasks {
@@ -74,25 +137,7 @@ query GetAllTasks {
 }
 ```
 
-**Response:**
-```json
-{
-  "data": {
-    "tasks": [
-      {
-        "id": "019cae53-cd16-7476-a116-118159a43ef8",
-        "name": "Implement authentication",
-        "description": "Add JWT authentication",
-        "status": "IN_PROGRESS",
-        "assignedUserId": 1
-      }
-    ]
-  }
-}
-```
-
-#### 2. Get Tasks by Assigned User
-Retrieve only tasks assigned to a specific user.
+#### Get Tasks by Assigned User
 
 ```graphql
 query GetTasksByUser {
@@ -108,13 +153,25 @@ query GetTasksByUser {
 }
 ```
 
-**Parameters:**
-- `assignedUserId` (Integer): The ID of the user
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `assignedUserId` | `Int` | Filter tasks by assigned user's external ID |
 
-#### 3. Get Task History (Event Sourcing)
-Retrieve all events related to a specific task, showing the complete audit trail of changes.
+#### Get Current User
 
-> **Note:** In place of `taskId: "..."`, paste the UUID of the task you want to inspect. You can get the UUID from the result of the tasks query.
+```graphql
+query Me {
+  me {
+    externalId
+    name
+    email
+  }
+}
+```
+
+#### Get Task History (Event Sourcing)
+
+Retrieve the complete audit trail of changes for a specific task.
 
 ```graphql
 query TaskHistory {
@@ -126,10 +183,13 @@ query TaskHistory {
 }
 ```
 
-**Parameters:**
-- `taskId` (UUID): The unique identifier of the task
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `taskId` | `String!` (UUID) | The unique identifier of the task |
 
-**Example Response:**
+<details>
+<summary>Example Response</summary>
+
 ```json
 {
   "data": {
@@ -141,24 +201,26 @@ query TaskHistory {
           "description": "NullPointerException",
           "assignedUserId": 2
         },
-        "createdAt": "2026-03-02T10:30:00+00:00"
+        "createdAt": "2025-03-02T10:30:00+00:00"
       },
       {
         "eventType": "TaskStatusUpdatedEvent",
         "payload": {
-          "status": "IN_PROGRESS"
+          "oldStatus": "TODO",
+          "newStatus": "IN_PROGRESS"
         },
-        "createdAt": "2026-03-02T10:35:00+00:00"
+        "createdAt": "2025-03-02T10:35:00+00:00"
       }
     ]
   }
 }
 ```
 
+</details>
+
 ### Mutations
 
-#### 1. Create Task
-Create a new task with required name and optional description and assignee.
+#### Create Task
 
 ```graphql
 mutation CreateTask {
@@ -170,20 +232,15 @@ mutation CreateTask {
 }
 ```
 
-**Parameters:**
-- `name` (String, required): Task name
-- `description` (String, optional): Detailed task description
-- `assignedUserId` (Integer, optional): User ID to assign the task
+Returns the UUID of the newly created task.
 
-**Minimal Example:**
-```graphql
-mutation CreateTaskMinimal {
-  createTask(name: "Quick task")
-}
-```
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `name` | `String!` | ✅ | Task name |
+| `description` | `String` | ❌ | Detailed description |
+| `assignedUserId` | `Int` | ❌ | External ID of user to assign |
 
-#### 2. Change Task Status
-Update the status of an existing task. Available statuses: `TODO`, `IN_PROGRESS`, `DONE`.
+#### Change Task Status
 
 ```graphql
 mutation ChangeTaskStatus {
@@ -194,116 +251,77 @@ mutation ChangeTaskStatus {
 }
 ```
 
-**Parameters:**
-- `taskId` (UUID, required): The unique identifier of the task
-- `status` (String, required): New task status - one of: `TODO`, `IN_PROGRESS`, `DONE`
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `taskId` | `String!` (UUID) | Task identifier |
+| `status` | `String!` | `TODO`, `IN_PROGRESS`, or `DONE` |
 
-### Complete Workflow Example
+### Complete Workflow
 
 ```graphql
-# Step 1: Create a new task
-mutation CreateTask{
-  createTask(
-    name: "API Documentation",
-    description: "Write comprehensive API docs",
-    assignedUserId: 1
-  )
-}
+# Step 1: Create a task
+mutation { createTask(name: "API Docs", description: "Write docs", assignedUserId: 1) }
 
-# Step 2: Retrieve all tasks to find the newly created task ID
-query GetAllTask{
-  tasks(assignedUserId: 1) {
-    id
-    name
-    status
-    user {
-      name
-      email
-    }
-  }
-}
+# Step 2: List tasks to get the UUID
+query { tasks(assignedUserId: 1) { id name status } }
 
-# Step 3: Update task status (use the ID from Step 2)
-mutation ChangeTaskStatus{
-  changeTaskStatus(
-    taskId: "{id}",
-    status: "IN_PROGRESS"
-  )
-}
+# Step 3: Change status
+mutation { changeTaskStatus(taskId: "<uuid>", status: "IN_PROGRESS") }
 
-# Step 4: View complete history of changes for the task
-query TaskHistory{
-  taskHistory(taskId: "{id}") {
-    eventType
-    payload
-    createdAt
-  }
-}
+# Step 4: View history
+query { taskHistory(taskId: "<uuid>") { eventType payload createdAt } }
 ```
 
-You can copy and paste the entire block below into the GraphiQL interface:
-``` 
-query GetAllTask{
-  tasks {
-    id
-    name
-    description
-    status
-    assignedUserId
-  }
-}
+---
 
-mutation CreateTask {
-  createTask(
-    name: "First task API",
-    description: "Test GraphiQL",
-    assignedUserId: 1
-  )
-}
+## Event Sourcing Architecture
 
-mutation CreateTaskMinimal {
-  createTask(name: "Minimal Task")
-}
+Every operation on a task generates domain events that are recorded in an append-only event store:
 
-mutation ChangeStatus {
-  changeTaskStatus(
-    taskId: "{uuid}",
-    status: "IN_PROGRESS"
-  )
-}
+| Event | Trigger | Payload |
+|-------|---------|---------|
+| `TaskCreatedEvent` | New task created | `name`, `description`, `assignedUserId` |
+| `TaskStatusUpdatedEvent` | Status changed | `oldStatus`, `newStatus` |
 
-query GetTasksByUser {
-  tasks(assignedUserId: 1) {
-    id
-    name
-    status
-    user {
-      name
-      email
-    }
-  }
-}
+Events are collected within the domain model, dispatched via a Doctrine Listener (`DomainEventDispatcherSubscriber`), and persisted by a Messenger handler (`DomainEventLogHandler`).
 
-query TaskHistory {
-  taskHistory(taskId: "{uuid}") {
-    eventType
-    payload
-    createdAt
-  }
-}
-```
+### Architectural Decision
 
-### Event Sourcing Architecture
+This is a **pragmatic event log** approach rather than full Event Sourcing with replay. The current state lives in the `tasks` table, while events provide a complete audit trail. This design is intentional for the scope of this project — the architecture is prepared for extension to full ES (event replay, projections, snapshots) without API changes.
 
-Every operation on a task generates domain events that are recorded in the event store:
-
-- **TaskCreatedEvent**: Triggered when a new task is created
-- **TaskStatusUpdatedEvent**: Triggered when task status changes
-
-These events maintain a complete audit trail and enable reconstruction of task state at any point in time.
+---
 
 ## Running Tests
-Run unit tests with:
+
 ```sh
 docker compose exec app php bin/phpunit
+```
+
+Tests cover:
+- **`TaskFactory`** — creation, validation, edge cases (empty name)
+- **`JsonPlaceholderSyncStrategy`** — HTTP client mocking, data mapping
+- **`SyncUsersCommandHandler`** — idempotent sync, stub/mock verification
+
+---
+
+## Project Structure
+
+```
+src/
+├── Domain/                    # Core business logic
+│   ├── Event/                 # Domain events (TaskCreatedEvent, ...)
+│   ├── Exception/             # Domain exceptions
+│   ├── Factory/               # TaskFactory (Factory Pattern)
+│   ├── Model/                 # Aggregates: Task, User, TaskStatus
+│   └── Repository/            # Repository interfaces
+├── Application/               # Use cases
+│   ├── Command/               # CQRS Commands & Handlers
+│   └── Sync/                  # UserSyncStrategyInterface (Strategy Pattern)
+└── Infrastructure/            # Framework integration
+    ├── Api/                   # JSONPlaceholder client
+    ├── Command/               # Console commands
+    ├── EventSubscriber/       # Doctrine event listener, JWT subscriber
+    ├── GraphQL/               # Resolvers, Types
+    ├── Message/               # Messenger handlers (event log)
+    └── Persistence/           # Doctrine repositories, entities
 ```
