@@ -23,4 +23,7 @@ class TaskType
 
     #[GQL\Field(type: "Int")]
     public ?int $assignedUserId;
+
+    #[GQL\Field(type: "User")]
+    public ?UserType $user = null;
 }

@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Infrastructure\GraphQL\Query;
 
 use App\Domain\Model\Task;
+use App\Domain\Model\User;
 use App\Infrastructure\GraphQL\Type\EventLogType;
 use App\Infrastructure\GraphQL\Type\TaskType;
+use App\Infrastructure\GraphQL\Type\UserType;
 use App\Infrastructure\Persistence\Entity\DomainEventLog;
 use Doctrine\ORM\EntityManagerInterface;
 use Overblog\GraphQLBundle\Annotation as GQL;
@@ -15,7 +17,7 @@ use Overblog\GraphQLBundle\Annotation as GQL;
 readonly class TaskQueryResolver
 {
     public function __construct(
-        private EntityManagerInterface $entityManager
+        private EntityManagerInterface $em
     ) {}
 
     #[GQL\Query(name: "tasks", type: "[Task]")]
@@ -23,7 +25,7 @@ readonly class TaskQueryResolver
     public function getTasks(?int $assignedUserId): array
     {
         $criteria = $assignedUserId ? ['assignedUserId' => $assignedUserId] : [];
-        $tasks = $this->entityManager->getRepository(Task::class)->findBy($criteria);
+        $tasks = $this->em->getRepository(Task::class)->findBy($criteria);
 
         return array_map([$this, 'mapToType'], $tasks);
     }
@@ -32,7 +34,7 @@ readonly class TaskQueryResolver
     #[GQL\Arg(name: "taskId", type: "String!")]
     public function getTaskHistory(string $taskId): array
     {
-        $logs = $this->entityManager->getRepository(DomainEventLog::class)->findBy(
+        $logs = $this->em->getRepository(DomainEventLog::class)->findBy(
             ['aggregateId' => $taskId],
             ['createdAt' => 'DESC']
         );
@@ -54,6 +56,24 @@ readonly class TaskQueryResolver
         $type->description = $task->getDescription();
         $type->status = $task->getStatus()->value;
         $type->assignedUserId = $task->getAssignedUserId();
+
+        // if there is no assigned user, we can skip fetching user data
+        if ($task->getAssignedUserId() === null) {
+            return $type;
+        }
+
+        // if there is assigned user, we try to fetch user data and attach it to the task type
+        if ($task->getAssignedUserId() !== null) {
+            $userEntity = $this->em->getRepository(User::class)->findOneBy([
+                'externalId' => $task->getAssignedUserId()
+            ]);
+            $userType = new UserType();
+            $userType->externalId = $userEntity->getExternalId();
+            $userType->name = $userEntity->getName();
+            $userType->email = $userEntity->getEmail();
+            
+            $type->user = $userType;
+        }
         
         return $type;
     }
