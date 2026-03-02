@@ -1,0 +1,38 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Application\Command;
+
+use App\Application\Command\SyncUsersCommand;
+use App\Application\Command\SyncUsersCommandHandler;
+use App\Application\Sync\UserSyncStrategyInterface;
+use App\Domain\Model\User;
+use App\Domain\Repository\UserRepositoryInterface;
+use PHPUnit\Framework\TestCase;
+
+class SyncUsersCommandHandlerTest extends TestCase
+{
+    public function testItSavesOnlyNewUsers(): void
+    {
+        $strategy = $this->createStub(UserSyncStrategyInterface::class);
+        $repository = $this->createMock(UserRepositoryInterface::class);
+        
+        $strategy->method('fetchUsers')->willReturn([
+            ['externalId' => 1, 'name' => 'Jan', 'email' => 'jan@example.com'],
+        ]);
+        
+        $repository
+            ->method('findByExternalId')
+            ->willReturn(null); 
+        
+        $repository
+            ->expects($this->once())
+            ->method('save');
+        
+        $handler = new SyncUsersCommandHandler($strategy, $repository);
+        $command = new SyncUsersCommand();
+        
+        $handler($command);
+    }
+}

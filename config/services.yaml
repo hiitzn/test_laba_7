@@ -23,6 +23,7 @@ services:
     # please note that last definitions always *replace* previous ones
     
     App\Domain\Repository\TaskRepositoryInterface: '@App\Infrastructure\Persistence\Repository\TaskRepository'
+    App\Domain\Repository\UserRepositoryInterface: '@App\Infrastructure\Persistence\Repository\UserRepository'
 
     App\Infrastructure\GraphQL\Mutation\TaskMutationResolver:
         public: true   
