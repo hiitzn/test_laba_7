@@ -17,6 +17,7 @@ RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-av
 WORKDIR /var/www/html
 COPY . .
 
-RUN composer install --no-interaction --optimize-autoloader
+RUN git config --global --add safe.directory /var/www/html \
+    && composer install --no-interaction --optimize-autoloader
 
 RUN chown -R www-data:www-data /var/www/html/var
