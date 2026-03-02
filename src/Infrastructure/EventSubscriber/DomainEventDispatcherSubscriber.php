@@ -1,0 +1,52 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Infrastructure\EventSubscriber;
+
+use Doctrine\Bundle\DoctrineBundle\Attribute\AsDoctrineListener;
+use Doctrine\ORM\Event\PostFlushEventArgs;
+use Doctrine\ORM\Event\PostPersistEventArgs;
+use Doctrine\ORM\Event\PostUpdateEventArgs;
+use Doctrine\ORM\Events;
+use Symfony\Component\Messenger\MessageBusInterface;
+
+#[AsDoctrineListener(event: Events::postPersist)]
+#[AsDoctrineListener(event: Events::postUpdate)]
+#[AsDoctrineListener(event: Events::postFlush)]
+class DomainEventDispatcherSubscriber
+{
+    private array $entities = [];
+
+    public function __construct(
+        private readonly MessageBusInterface $messageBus
+    ) {}
+
+    public function postPersist(PostPersistEventArgs $args): void
+    {
+        $this->keepEntity($args->getObject());
+    }
+
+    public function postUpdate(PostUpdateEventArgs $args): void
+    {
+        $this->keepEntity($args->getObject());
+    }
+
+    private function keepEntity(object $entity): void
+    {
+        if (method_exists($entity, 'releaseEvents')) {
+            $this->entities[] = $entity;
+        }
+    }
+
+    public function postFlush(PostFlushEventArgs $args): void
+    {
+
+        foreach ($this->entities as $entity) {
+            foreach ($entity->releaseEvents() as $event) {
+                $this->messageBus->dispatch($event);
+            }
+        }
+        $this->entities = [];
+    }
+}
