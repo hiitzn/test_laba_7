@@ -325,3 +325,19 @@ src/
     ├── Message/               # Messenger handlers (event log)
     └── Persistence/           # Doctrine repositories, entities
 ```
+
+## Запуск тестов
+
+Требования: Docker Desktop, Python 3.12+
+
+1. Установить зависимости:
+   pip install -r requirements.txt
+
+2. Поднять контейнеры:
+   docker compose up -d
+
+3. Дождаться статуса healthy:
+   docker compose ps
+
+4. Запустить тесты:
+   pytest tests/test_integration.py -v
